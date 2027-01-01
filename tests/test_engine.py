@@ -1,0 +1,44 @@
+import json
+import unittest
+from pathlib import Path
+
+from crossword_engine.pipeline import initial_state, update_state
+from crossword_engine.player import PERSONAS, play
+from crossword_engine.validate import check
+
+
+SAMPLE = json.loads((Path(__file__).parent / "sample_puzzle.json").read_text())
+
+
+class FakePlayerModel:
+    def __init__(self):
+        self.prompts = []
+
+    def json(self, system, user, **kwargs):
+        self.prompts.append((system, user))
+        return {"attempts": []}
+
+
+class EngineTests(unittest.TestCase):
+    def test_player_sees_blank_grid_and_referee_enforces_limits(self):
+        model = FakePlayerModel()
+        puzzle = dict(SAMPLE)
+        puzzle["plays"] = play(puzzle, [], model)
+        self.assertEqual(check(puzzle), [])
+        self.assertEqual([len(p["attempts"]) for p in puzzle["plays"]], [3, 4, 6])
+        for _, user in model.prompts:
+            self.assertNotIn('"answer":', user)
+            self.assertNotIn("T#####W##", user)
+
+    def test_creator_updates_from_play_results(self):
+        puzzle = dict(SAMPLE)
+        puzzle["plays"] = [{"persona": name, "attempts": [], "gave_up": False, "words_solved": 0}
+                           for name in PERSONAS]
+        state, changes = update_state(initial_state(), puzzle)
+        self.assertEqual(state["clue_detail"], {"sports": 3, "entertainment": 3,
+                                                "current_affairs": 3})
+        self.assertEqual(len(changes), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
