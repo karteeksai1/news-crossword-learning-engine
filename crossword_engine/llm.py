@@ -34,11 +34,13 @@ class Groq:
         self.model = model or os.getenv("GROQ_MODEL") or local.get("GROQ_MODEL", "openai/gpt-oss-20b")
         self._recent_tokens = []
 
-    def json(self, system: str, user: str, *, max_tokens: int = 3500) -> dict:
+    def json(self, system: str, user: str, *, max_tokens: int = 3500, schema: dict | None = None) -> dict:
+        response_format = ({"type": "json_schema", "json_schema": {"name": "crossword_output",
+                            "strict": True, "schema": schema}} if schema else {"type": "json_object"})
         payload = json.dumps({
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "response_format": {"type": "json_object"},
+            "response_format": response_format,
             "temperature": 0.2,
             "max_completion_tokens": max_tokens,
         }).encode()

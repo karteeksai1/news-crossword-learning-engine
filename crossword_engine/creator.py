@@ -6,6 +6,12 @@ import json
 import re
 
 TOPICS = ("sports", "entertainment", "current_affairs")
+CANDIDATE_SCHEMA = {
+    "type": "object", "properties": {"candidates": {"type": "array", "items": {
+        "type": "object", "properties": {"article_id": {"type": "integer"},
+                                          "answer": {"type": "string"}, "clue": {"type": "string"}},
+        "required": ["article_id", "answer", "clue"], "additionalProperties": False}}},
+    "required": ["candidates"], "additionalProperties": False}
 
 
 def generate_candidates(articles: list[dict], state: dict, llm) -> list[dict]:
@@ -24,7 +30,7 @@ def generate_candidates(articles: list[dict], state: dict, llm) -> list[dict]:
             "Do not include the answer in the clue. Make clues specific to the reported event.",
             f"Topic: {topic}. Clue detail level {detail}/4 (0=terse, 4=very explicit). "
             "Produce 15-25 varied candidates from these saved same-day news articles. JSON data:\n"
-            + json.dumps(records, ensure_ascii=False), max_tokens=1800)
+            + json.dumps(records, ensure_ascii=False), max_tokens=1800, schema=CANDIDATE_SCHEMA)
         for item in result.get("candidates", []):
             try:
                 article = group[int(item["article_id"])]
