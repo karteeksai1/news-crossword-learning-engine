@@ -49,6 +49,7 @@ class PipelineTests(unittest.TestCase):
             results = json.loads((output / "results.json").read_text())
             self.assertEqual(len(results["training"]), 5)
             self.assertEqual(len(results["final"]), 3)
+            self.assertEqual(results["groq_requests"], 48)
             self.assertEqual(len(list((output / "final").glob("*.json"))), 3)
             self.assertEqual((output / "improvement_log.md").read_text().count("## Round"), 5)
             self.assertEqual(json.loads((output / "creator_state.json").read_text())["clue_detail"],
