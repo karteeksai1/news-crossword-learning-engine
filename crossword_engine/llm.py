@@ -37,13 +37,16 @@ class Groq:
     def json(self, system: str, user: str, *, max_tokens: int = 3500, schema: dict | None = None) -> dict:
         response_format = ({"type": "json_schema", "json_schema": {"name": "crossword_output",
                             "strict": True, "schema": schema}} if schema else {"type": "json_object"})
-        payload = json.dumps({
+        arguments = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "response_format": response_format,
             "temperature": 0.2,
             "max_completion_tokens": max_tokens,
-        }).encode()
+        }
+        if self.model.startswith("openai/gpt-oss-"):
+            arguments["reasoning_effort"] = "low"
+        payload = json.dumps(arguments).encode()
         context = ssl.create_default_context(cafile=certifi.where()) if certifi else ssl.create_default_context()
         estimated = (len(system) + len(user)) // 3 + max_tokens
         if estimated > 7200:
