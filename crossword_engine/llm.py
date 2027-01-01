@@ -33,6 +33,7 @@ class Groq:
             raise RuntimeError("Set GROQ_API_KEY in your shell or a local ignored .env file")
         self.model = model or os.getenv("GROQ_MODEL") or local.get("GROQ_MODEL", "openai/gpt-oss-20b")
         self._recent_tokens = []
+        self.request_count = 0
 
     def json(self, system: str, user: str, *, max_tokens: int = 3500, schema: dict | None = None) -> dict:
         response_format = ({"type": "json_schema", "json_schema": {"name": "crossword_output",
@@ -62,6 +63,7 @@ class Groq:
                 "Authorization": f"Bearer {self.key}", "Content-Type": "application/json",
                 "User-Agent": "curl/8.7.1"}, method="POST")
             try:
+                self.request_count += 1
                 with urllib.request.urlopen(request, timeout=90, context=context) as response:
                     result = json.load(response)
                 used = result.get("usage", {}).get("total_tokens", estimated)
@@ -72,6 +74,8 @@ class Groq:
                     message = json.loads(exc.read(2000)).get("error", {}).get("message", "")
                 except (json.JSONDecodeError, AttributeError):
                     message = ""
+                if exc.code == 429 and "requests per day" in str(message).lower():
+                    raise RuntimeError("Groq daily request limit reached; resume live testing after the daily reset") from None
                 if exc.code == 400 and "Failed to validate JSON" in str(message) and attempt < 3:
                     time.sleep(2 + attempt)
                     continue

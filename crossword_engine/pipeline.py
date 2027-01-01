@@ -65,7 +65,7 @@ def _one_page(training: list[dict], final: list[dict], model: str) -> str:
 
 **Design.** The Hindu RSS provides dated article links and headlines; article pages supply full text when available. Snapshots freeze each day's input. Groq `{model}` proposes source-grounded short answers and clues. A deterministic backtracking placer constructs the 9×9 grid, and a validator checks every run, crossing, source date, clue, and play record.
 
-**Learning.** Three frozen personas receive the same blank puzzle. Each reads full text only for its topic and headlines elsewhere. Their guesses go to a deterministic referee with consecutive miss limits of 3, 4, and 6. After each training round, the creator adjusts each persona's topic clue detail when its total falls outside 5–6. No prompts, player code, or settings are edited by hand between rounds. Target gap is total distance outside 5–6; lower is better.
+**Learning.** Three frozen personas receive the same blank puzzle. A fixed extractive reader scans full articles only for the persona's topic and passes relevant sentences to the guess model; other topics supply headlines only. Guesses go to a deterministic referee with consecutive miss limits of 3, 4, and 6. After each training round, the creator adjusts each persona's topic clue detail when its total falls outside 5–6. No prompts, player code, or settings are edited by hand between rounds. Target gap is total distance outside 5–6; lower is better.
 
 | Round | Date | Sports / Entertainment / Current affairs solved | Target gap |
 |---|---|---|---:|
@@ -142,6 +142,7 @@ def run_all(root: Path, dates: list[str], *, model: str | None = None, fetch: bo
         else:
             final.append(result)
     _write_json(run_dir / "results.json", {"training": training, "final": final,
-                                            "training_dates": dates[:5], "unseen_dates": dates[5:]})
+                                            "training_dates": dates[:5], "unseen_dates": dates[5:],
+                                            "groq_requests": llm.request_count})
     (run_dir / "one_page.md").write_text(_one_page(training, final, llm.model), encoding="utf-8")
     return run_dir

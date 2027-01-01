@@ -35,6 +35,8 @@ python -m crossword_engine run-all --no-fetch
 
 The second command runs all five learning rounds and all three final evaluations without edits or intervention between rounds. The final files are `final-1.json`, `final-2.json`, and `final-3.json`; `final-3.json` must have `news_date` `2027-01-02`.
 
+Groq usage is paced against the account's per-minute token limit. The run records its API request count in `results.json` and stops promptly if the daily request limit is exhausted. Start the submission run with a fresh daily allowance; the base workload is about 65–70 requests, with extra calls possible for retries.
+
 The Hindu RSS feeds retain only a recent window and coverage varies by section. **Collect stories on each intended date** so all eight snapshots exist when you run the official command:
 
 ```sh
@@ -74,7 +76,7 @@ python -m unittest discover -s tests -v
 1. The Hindu RSS section feeds provide story URLs and publication dates. The collector saves usable full-text articles.
 2. Groq suggests 3–9 letter answers that appear in the saved story and writes news-specific clues. Code rejects invalid suggestions.
 3. Backtracking places exactly eight connected answers in a 9×9 grid, forbidding stray word runs. Code derives clue numbers from the completed grid.
-4. Each fixed persona receives only an unfilled grid, clue lengths, all headlines, and full text for its own topic. Groq returns ordered guesses. Code grades them and enforces the 3/4/6 consecutive-miss limits.
+4. A fixed reader scans full articles for each persona's topic and extracts relevant sentences. The Groq player receives those notes, an unfilled grid, clue lengths, and all headlines; other topics supply headlines only. Code grades ordered guesses and enforces the 3/4/6 consecutive-miss limits.
 5. If a persona falls outside 5–6 solved words, a fixed update rule adjusts clue detail for that persona's topic. The three final dates never update the creator.
 
 The full-grid JSON is never sent to the player model. Its request contains no answer field. The player makes one pass of ordered guesses; it does not revise answers based on crossing letters, a deliberate simplification noted in `one_page.md`.

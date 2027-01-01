@@ -17,9 +17,10 @@ class FakeModel:
     model = "fake-test-model"
 
     def __init__(self, model=None):
-        pass
+        self.request_count = 0
 
     def json(self, system, user, **kwargs):
+        self.request_count += 1
         if "candidates" in system:
             records = json.loads(user.split("JSON data:\n", 1)[1])
             return {"candidates": [

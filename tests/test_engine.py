@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from crossword_engine.pipeline import initial_state, update_state
-from crossword_engine.player import PERSONAS, play
+from crossword_engine.player import PERSONAS, _article_note, play
 from crossword_engine.validate import check
 
 
@@ -66,6 +66,14 @@ class EngineTests(unittest.TestCase):
         puzzle["plays"] = play(puzzle, [], OutOfOrderModel())
         self.assertEqual(check(puzzle), [])
         self.assertEqual([p["words_solved"] for p in puzzle["plays"]], [4, 4, 4])
+
+    def test_article_reader_scans_full_text_for_relevant_sentence(self):
+        text = ("Account subscription benefits alongside Premium Stories.\n"
+                "A long unrelated introduction describes the venue and its history.\n"
+                "The cricket captain won the deciding match with a final boundary.")
+        note = _article_note(text, ["Cricket captain's deciding match"])
+        self.assertIn("cricket captain", note)
+        self.assertNotIn("subscription", note.lower())
 
 
 if __name__ == "__main__":
