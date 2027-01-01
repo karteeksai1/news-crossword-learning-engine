@@ -23,7 +23,9 @@ except ImportError:  # system CA certificates are often enough on Linux
 FEEDS = {
     "sports": ["sport", "sport/cricket", "sport/football", "sport/tennis"],
     "entertainment": ["entertainment", "entertainment/movies", "entertainment/music"],
-    "current_affairs": ["news/national", "news/international", "business", "sci-tech"],
+    "current_affairs": ["news/national", "news/international", "business", "business/Economy",
+                        "business/Industry", "business/markets", "sci-tech", "sci-tech/technology",
+                        "sci-tech/science"],
 }
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; LocalCrosswordResearch/0.1)"}
 
@@ -124,6 +126,8 @@ def collect(dates: list[str], cache_dir: Path, *, per_topic: int = 16) -> dict[s
                 article["text"] = "\n".join(parser.paragraphs[:30])[:6000]
             except (RuntimeError, ValueError) as exc:
                 print(f"Article text unavailable: {article['url']}: {exc}")
+            if not article["text"]:
+                continue
             existing[article["url"]] = article
             selected[article["topic"]] += 1
         path.write_text(json.dumps(list(existing.values()), ensure_ascii=False, indent=2) + "\n")
@@ -136,7 +140,8 @@ def load(day: str, cache_dir: Path) -> list[dict]:
     if not path.exists():
         raise FileNotFoundError(f"No news snapshot for {day}. Run collect while RSS still contains that day.")
     articles = json.loads(path.read_text())
-    valid = [a for a in articles if a.get("published_date") == day and a.get("url", "").startswith("http")]
+    valid = [a for a in articles if a.get("published_date") == day and a.get("url", "").startswith("http")
+             and a.get("text")]
     if len(valid) < 8:
         raise ValueError(f"Only {len(valid)} usable articles for {day}; need at least 8")
     return valid

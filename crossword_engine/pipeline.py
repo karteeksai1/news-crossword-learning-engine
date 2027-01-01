@@ -88,7 +88,7 @@ The last two training rounds {verdict} compared with the first two (gap {start} 
 
 **Rejected approaches.** Free-form LLM grid drawing was rejected because it can create invalid extra runs. Self-editing code and prompts were rejected because changes would be difficult to attribute and reproduce. The creator instead updates a small, logged parameter set.
 
-**Limits.** The simulated player makes one model pass over the clues, rather than exploring and revising like a person. Article access can fail; some saved snapshots have headlines only. News-source publication dates and clues should be spot-checked before submission. Puzzle difficulty also depends on the chosen model and the news of each day.
+**Limits.** The simulated player makes one model pass over the clues, rather than exploring and revising like a person. Article access can fail, reducing the number of usable stories. News-source publication dates and clues should be spot-checked before submission. Puzzle difficulty also depends on the chosen model and the news of each day.
 """
 
 
