@@ -8,6 +8,7 @@ import ssl
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 try:
     import certifi
@@ -19,10 +20,18 @@ ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 
 class Groq:
     def __init__(self, model: str | None = None):
-        self.key = os.getenv("GROQ_API_KEY")
+        local = {}
+        env_file = Path(__file__).resolve().parent.parent / ".env"
+        if env_file.exists():
+            for line in env_file.read_text(encoding="utf-8").splitlines():
+                if line.lstrip().startswith("#") or "=" not in line:
+                    continue
+                name, value = line.split("=", 1)
+                local[name.strip()] = value.strip().strip("\"'")
+        self.key = os.getenv("GROQ_API_KEY") or local.get("GROQ_API_KEY")
         if not self.key:
-            raise RuntimeError("Set GROQ_API_KEY in your shell before running the creator or player")
-        self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+            raise RuntimeError("Set GROQ_API_KEY in your shell or a local ignored .env file")
+        self.model = model or os.getenv("GROQ_MODEL") or local.get("GROQ_MODEL", "openai/gpt-oss-20b")
 
     def json(self, system: str, user: str, *, max_tokens: int = 3500) -> dict:
         payload = json.dumps({

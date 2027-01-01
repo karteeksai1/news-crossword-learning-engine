@@ -13,7 +13,8 @@ python -m pip install -e .
 export GROQ_API_KEY='your-own-key-here'
 ```
 
-The key is read from the environment only. Do not commit it or put it in a command pasted into a public log. You can set `GROQ_MODEL` to another model that supports Groq JSON object mode; the default is `openai/gpt-oss-20b`.
+The key is read from the environment or a local `.env` file. The `.env` file is ignored by Git. Do not commit the key or put it in a command pasted into a public log. You can set `GROQ_MODEL` to another model that supports Groq JSON object mode; the default is `openai/gpt-oss-20b`.
+If using a file, copy `.env.example` to `.env`, put your key there in an editor, and run `chmod 600 .env`.
 
 ## Run
 
