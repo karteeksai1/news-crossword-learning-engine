@@ -91,14 +91,25 @@ def construct(candidates: list[dict], *, seconds: float = 30, seed: int = 0) -> 
         raise ValueError("Need at least eight eligible answer candidates")
     rng = random.Random(seed)
     rng.shuffle(pool)
-    pool.sort(key=lambda c: (abs(len(c["answer"]) - 5), c["answer"]))
-    pool = pool[:min(45, len(pool))]
+    pool.sort(key=lambda c: abs(len(c["answer"]) - 5))
+    by_topic = {topic: [c for c in pool if c["topic"] == topic]
+                for topic in ("sports", "entertainment", "current_affairs")}
+    selected = []
+    for topic in by_topic:
+        selected.extend(by_topic[topic][:12])
+    selected_answers = {c["answer"] for c in selected}
+    selected.extend(c for c in pool if c["answer"] not in selected_answers)
+    pool = selected[:min(45, len(selected))]
+    quotas = {topic: min(2, sum(c["topic"] == topic for c in pool)) for topic in by_topic}
     deadline = time.monotonic() + seconds
     visited = set()
 
     def options(grid, placed, used):
         if not placed:
-            for i in range(min(len(pool), 18)):
+            starters = []
+            for topic in by_topic:
+                starters.extend(i for i, c in enumerate(pool) if c["topic"] == topic) 
+            for i in starters[:min(len(starters), 45)]:
                 n = len(pool[i]["answer"])
                 for direction in ("across", "down"):
                     if direction == "across":
@@ -134,6 +145,9 @@ def construct(candidates: list[dict], *, seconds: float = 30, seed: int = 0) -> 
         if time.monotonic() >= deadline:
             return None
         grid = _make_grid(placed, pool)
+        topic_counts = {topic: sum(pool[p.index]["topic"] == topic for p in placed) for topic in quotas}
+        if sum(max(0, quotas[topic] - topic_counts[topic]) for topic in quotas) > 8 - len(placed):
+            return None
         if len(placed) == 8:
             runs = _runs(grid)
             expected = {(p.direction, p.row + 1, p.col + 1, pool[p.index]["answer"]) for p in placed}
@@ -142,7 +156,10 @@ def construct(candidates: list[dict], *, seconds: float = 30, seed: int = 0) -> 
         if signature in visited:
             return None
         visited.add(signature)
-        for p in options(grid, placed, used):
+        choices = list(options(grid, placed, used))
+        choices.sort(key=lambda p: topic_counts.get(pool[p.index]["topic"], 0)
+                     >= quotas.get(pool[p.index]["topic"], 0))
+        for p in choices:
             answer = pool[p.index]["answer"]
             if not _can_place(p, answer, grid, placed, pool):
                 continue

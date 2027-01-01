@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -32,30 +31,22 @@ def score(plays: list[dict]) -> int:
 def update_state(state: dict, puzzle: dict) -> tuple[dict, list[str]]:
     """Use gameplay outcomes, never the next day's news or held-out results."""
     new = json.loads(json.dumps(state))
-    topics = {w["id"]: w["topic"] for w in puzzle["words"]}
-    votes = defaultdict(int)
+    votes = {topic: 0 for topic in new["clue_detail"]}
     for play_result in puzzle["plays"]:
         n = play_result["words_solved"]
-        if 5 <= n <= 6:
-            continue
-        correct = {a["word"] for a in play_result["attempts"]
-                   if a["word"] in topics and a["guess"] == next(w["answer"] for w in puzzle["words"] if w["id"] == a["word"])}
-        for word in puzzle["words"]:
-            topic = word["topic"]
-            if topic not in new["clue_detail"]:
-                continue
-            if n < 5 and word["id"] not in correct:
-                votes[topic] += 1
-            elif n > 6 and word["id"] in correct:
-                votes[topic] -= 1
+        topic = PERSONAS[play_result["persona"]][0]
+        if n < 5:
+            votes[topic] += 1
+        elif n > 6:
+            votes[topic] -= 1
     changes = []
     for topic, value in new["clue_detail"].items():
         proposed = max(0, min(4, value + (1 if votes[topic] > 0 else -1 if votes[topic] < 0 else 0)))
         if proposed != value:
             new["clue_detail"][topic] = proposed
-            changes.append(f"{topic} clue detail {value} -> {proposed} (gameplay vote {votes[topic]:+d})")
+            changes.append(f"{topic} clue detail {value} -> {proposed} (persona target signal {votes[topic]:+d})")
     if not changes:
-        changes.append("No change: results met target or opposing signals canceled")
+        changes.append("No change: all personas met target or detail limits were reached")
     return new, changes
 
 
@@ -74,7 +65,7 @@ def _one_page(training: list[dict], final: list[dict], model: str) -> str:
 
 **Design.** The Hindu RSS provides dated article links and headlines; article pages supply full text when available. Snapshots freeze each day's input. Groq `{model}` proposes source-grounded short answers and clues. A deterministic backtracking placer constructs the 9×9 grid, and a validator checks every run, crossing, source date, clue, and play record.
 
-**Learning.** Three frozen personas receive the same blank puzzle. Each receives full text only for its topic and headlines elsewhere. Their guesses go to a deterministic referee with consecutive miss limits of 3, 4, and 6. After each training round, the creator adjusts per-topic clue detail from missed and solved words when a persona falls outside 5–6. No prompts, player code, or settings are edited by hand between rounds. Target gap is total distance outside 5–6; lower is better.
+**Learning.** Three frozen personas receive the same blank puzzle. Each reads full text only for its topic and headlines elsewhere. Their guesses go to a deterministic referee with consecutive miss limits of 3, 4, and 6. After each training round, the creator adjusts each persona's topic clue detail when its total falls outside 5–6. No prompts, player code, or settings are edited by hand between rounds. Target gap is total distance outside 5–6; lower is better.
 
 | Round | Date | Sports / Entertainment / Current affairs solved | Target gap |
 |---|---|---|---:|

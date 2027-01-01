@@ -66,7 +66,7 @@ python -m unittest discover -s tests -v
 2. Groq suggests 3–9 letter answers that appear in the saved story and writes news-specific clues. Code rejects invalid suggestions.
 3. Backtracking places exactly eight connected answers in a 9×9 grid, forbidding stray word runs. Code derives clue numbers from the completed grid.
 4. Each fixed persona receives only an unfilled grid, clue lengths, all headlines, and full text for its own topic. Groq returns ordered guesses. Code grades them and enforces the 3/4/6 consecutive-miss limits.
-5. If a persona falls outside 5–6 solved words, a fixed update rule adjusts per-topic clue detail from gameplay outcomes. The three final dates never update the creator.
+5. If a persona falls outside 5–6 solved words, a fixed update rule adjusts clue detail for that persona's topic. The three final dates never update the creator.
 
 The full-grid JSON is never sent to the player model. Its request contains no answer field. The player makes one pass of ordered guesses; it does not revise answers based on crossing letters, a deliberate simplification noted in `one_page.md`.
 
