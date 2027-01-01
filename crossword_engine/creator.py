@@ -11,11 +11,11 @@ TOPICS = ("sports", "entertainment", "current_affairs")
 def generate_candidates(articles: list[dict], state: dict, llm) -> list[dict]:
     candidates = []
     for topic in TOPICS:
-        group = [a for a in articles if a["topic"] == topic][:20]
+        group = [a for a in articles if a["topic"] == topic][:12]
         if not group:
             continue
         records = [{"id": i, "title": a["title"], "summary": a.get("summary", ""),
-                    "article_excerpt": a.get("text", "")[:2200]} for i, a in enumerate(group)]
+                    "article_excerpt": a.get("text", "")[:900]} for i, a in enumerate(group)]
         detail = state["clue_detail"][topic]
         result = llm.json(
             "You write fair, factual news crossword clues. Return JSON only, with key 'candidates' "
@@ -23,8 +23,8 @@ def generate_candidates(articles: list[dict], state: dict, llm) -> list[dict]:
             "Each answer must be a single 3-9 letter A-Z word that appears verbatim in its article. "
             "Do not include the answer in the clue. Make clues specific to the reported event.",
             f"Topic: {topic}. Clue detail level {detail}/4 (0=terse, 4=very explicit). "
-            "Produce 25-40 varied candidates from these saved same-day news articles. JSON data:\n"
-            + json.dumps(records, ensure_ascii=False), max_tokens=5000)
+            "Produce 15-25 varied candidates from these saved same-day news articles. JSON data:\n"
+            + json.dumps(records, ensure_ascii=False), max_tokens=1800)
         for item in result.get("candidates", []):
             try:
                 article = group[int(item["article_id"])]

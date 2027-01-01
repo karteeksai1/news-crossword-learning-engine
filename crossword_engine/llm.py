@@ -32,6 +32,7 @@ class Groq:
         if not self.key:
             raise RuntimeError("Set GROQ_API_KEY in your shell or a local ignored .env file")
         self.model = model or os.getenv("GROQ_MODEL") or local.get("GROQ_MODEL", "openai/gpt-oss-20b")
+        self._recent_tokens = []
 
     def json(self, system: str, user: str, *, max_tokens: int = 3500) -> dict:
         payload = json.dumps({
@@ -42,21 +43,42 @@ class Groq:
             "max_completion_tokens": max_tokens,
         }).encode()
         context = ssl.create_default_context(cafile=certifi.where()) if certifi else ssl.create_default_context()
-        for attempt in range(4):
+        estimated = (len(system) + len(user)) // 3 + max_tokens
+        if estimated > 7200:
+            raise RuntimeError("Groq prompt is too large for this account's per-minute token limit")
+        for attempt in range(8):
+            now = time.monotonic()
+            self._recent_tokens = [(when, count) for when, count in self._recent_tokens if now - when < 62]
+            while self._recent_tokens and sum(count for _, count in self._recent_tokens) + estimated > 7000:
+                time.sleep(max(1, 63 - (time.monotonic() - self._recent_tokens[0][0])))
+                now = time.monotonic()
+                self._recent_tokens = [(when, count) for when, count in self._recent_tokens if now - when < 62]
             request = urllib.request.Request(ENDPOINT, data=payload, headers={
                 "Authorization": f"Bearer {self.key}", "Content-Type": "application/json",
                 "User-Agent": "curl/8.7.1"}, method="POST")
             try:
                 with urllib.request.urlopen(request, timeout=90, context=context) as response:
                     result = json.load(response)
+                used = result.get("usage", {}).get("total_tokens", estimated)
+                self._recent_tokens.append((time.monotonic(), used))
                 return json.loads(result["choices"][0]["message"]["content"])
             except urllib.error.HTTPError as exc:
-                if exc.code not in (429, 500, 502, 503) or attempt == 3:
-                    # The HTTP body can contain echoed prompt data; do not log it.
-                    raise RuntimeError(f"Groq API returned HTTP {exc.code}") from None
-                time.sleep(2 ** (attempt + 1))
+                if exc.code not in (429, 500, 502, 503) or attempt == 7:
+                    try:
+                        message = json.loads(exc.read(2000)).get("error", {}).get("message", "")
+                    except (json.JSONDecodeError, AttributeError):
+                        message = ""
+                    # Avoid echoing prompts or credentials from an unexpected error body.
+                    message = str(message).replace(self.key, "[REDACTED]")[:180]
+                    raise RuntimeError(f"Groq API returned HTTP {exc.code}: {message}") from None
+                delay = exc.headers.get("retry-after")
+                try:
+                    seconds = float(delay) if delay else 20.0
+                except ValueError:
+                    seconds = 20.0
+                time.sleep(max(5.0, min(65.0, seconds)))
             except (json.JSONDecodeError, KeyError, TypeError) as exc:
-                if attempt == 3:
+                if attempt == 7:
                     raise RuntimeError(f"Groq returned invalid JSON: {type(exc).__name__}") from None
                 time.sleep(1)
         raise RuntimeError("Groq request failed")
