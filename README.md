@@ -26,6 +26,15 @@ python -m crossword_engine run-all
 
 It uses the eight calendar dates before today in India: five chronological training dates, then three unseen dates ending yesterday. It fetches/cache news, runs five creator updates, evaluates the final creator on three held-out dates, validates every puzzle, and writes a timestamped folder under `data/runs/`.
 
+For the planned **January 3, 2027 submission**, run that command on January 3 (India time). Its training dates will be **December 26–30, 2026**. Its unseen final dates will be **December 31, January 1, and January 2**. Refresh the January 1 and January 2 snapshots after January 2 has ended:
+
+```sh
+python -m crossword_engine collect 2027-01-01 2027-01-02
+python -m crossword_engine run-all --no-fetch
+```
+
+The second command runs all five learning rounds and all three final evaluations without edits or intervention between rounds. The final files are `final-1.json`, `final-2.json`, and `final-3.json`; `final-3.json` must have `news_date` `2027-01-02`.
+
 The Hindu RSS feeds retain only a recent window and coverage varies by section. **Collect stories on each intended date** so all eight snapshots exist when you run the official command:
 
 ```sh
