@@ -44,7 +44,8 @@ class Groq:
         context = ssl.create_default_context(cafile=certifi.where()) if certifi else ssl.create_default_context()
         for attempt in range(4):
             request = urllib.request.Request(ENDPOINT, data=payload, headers={
-                "Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}, method="POST")
+                "Authorization": f"Bearer {self.key}", "Content-Type": "application/json",
+                "User-Agent": "curl/8.7.1"}, method="POST")
             try:
                 with urllib.request.urlopen(request, timeout=90, context=context) as response:
                     result = json.load(response)
