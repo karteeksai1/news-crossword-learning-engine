@@ -19,6 +19,14 @@ class FakePlayerModel:
         return {"attempts": []}
 
 
+class FailingCombinedModel(FakePlayerModel):
+    def json(self, system, user, **kwargs):
+        self.prompts.append((system, user))
+        if "attempts" in kwargs["schema"]["properties"]:
+            raise RuntimeError("Failed to validate JSON")
+        return {"guess": ""}
+
+
 class EngineTests(unittest.TestCase):
     def test_player_sees_blank_grid_and_referee_enforces_limits(self):
         model = FakePlayerModel()
@@ -38,6 +46,13 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(state["clue_detail"], {"sports": 3, "entertainment": 3,
                                                 "current_affairs": 3})
         self.assertEqual(len(changes), 3)
+
+    def test_player_falls_back_to_individual_clues(self):
+        model = FailingCombinedModel()
+        puzzle = dict(SAMPLE)
+        puzzle["plays"] = play(puzzle, [], model)
+        self.assertEqual(check(puzzle), [])
+        self.assertEqual(len(model.prompts), 3 * 9)
 
 
 if __name__ == "__main__":

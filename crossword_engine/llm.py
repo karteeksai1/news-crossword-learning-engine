@@ -68,11 +68,14 @@ class Groq:
                 self._recent_tokens.append((time.monotonic(), used))
                 return json.loads(result["choices"][0]["message"]["content"])
             except urllib.error.HTTPError as exc:
+                try:
+                    message = json.loads(exc.read(2000)).get("error", {}).get("message", "")
+                except (json.JSONDecodeError, AttributeError):
+                    message = ""
+                if exc.code == 400 and "Failed to validate JSON" in str(message) and attempt < 3:
+                    time.sleep(2 + attempt)
+                    continue
                 if exc.code not in (429, 500, 502, 503) or attempt == 7:
-                    try:
-                        message = json.loads(exc.read(2000)).get("error", {}).get("message", "")
-                    except (json.JSONDecodeError, AttributeError):
-                        message = ""
                     # Avoid echoing prompts or credentials from an unexpected error body.
                     message = str(message).replace(self.key, "[REDACTED]")[:180]
                     raise RuntimeError(f"Groq API returned HTTP {exc.code}: {message}") from None
