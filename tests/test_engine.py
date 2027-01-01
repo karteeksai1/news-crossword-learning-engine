@@ -27,6 +27,13 @@ class FailingCombinedModel(FakePlayerModel):
         return {"guess": ""}
 
 
+class OutOfOrderModel(FakePlayerModel):
+    def json(self, system, user, **kwargs):
+        self.prompts.append((system, user))
+        return {"attempts": [{"word": w["id"], "guess": "" if i < 4 else w["answer"]}
+                             for i, w in enumerate(SAMPLE["words"])]}
+
+
 class EngineTests(unittest.TestCase):
     def test_player_sees_blank_grid_and_referee_enforces_limits(self):
         model = FakePlayerModel()
@@ -53,6 +60,12 @@ class EngineTests(unittest.TestCase):
         puzzle["plays"] = play(puzzle, [], model)
         self.assertEqual(check(puzzle), [])
         self.assertEqual(len(model.prompts), 3 * 9)
+
+    def test_player_tries_nonempty_guesses_before_blanks(self):
+        puzzle = dict(SAMPLE)
+        puzzle["plays"] = play(puzzle, [], OutOfOrderModel())
+        self.assertEqual(check(puzzle), [])
+        self.assertEqual([p["words_solved"] for p in puzzle["plays"]], [4, 4, 4])
 
 
 if __name__ == "__main__":
