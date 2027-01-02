@@ -30,6 +30,21 @@ FEEDS = {
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; LocalCrosswordResearch/0.1)"}
 
 
+def clean_text(text: str) -> str:
+    """Remove page furniture while preserving every usable news paragraph."""
+    boilerplate = (
+        "subscribed with another email", "account subscription benefits", "published -",
+        "terms & conditions", "comments have to be in english", "we have migrated to a new",
+        "users can access their older comments", "unlock these with subscription",
+    )
+    paragraphs = []
+    for line in text.splitlines():
+        line = " ".join(line.split())
+        if line and not line.lower().startswith(boilerplate) and line not in paragraphs:
+            paragraphs.append(line)
+    return "\n".join(paragraphs)
+
+
 def _get(url: str, tries: int = 3) -> bytes:
     context = ssl.create_default_context(cafile=certifi.where()) if certifi else ssl.create_default_context()
     last = None
@@ -123,7 +138,7 @@ def collect(dates: list[str], cache_dir: Path, *, per_topic: int = 16) -> dict[s
                 if parser.published and re.match(r"\d{4}-\d{2}-\d{2}", parser.published):
                     if parser.published[:10] != day:
                         continue
-                article["text"] = "\n".join(parser.paragraphs[:30])[:6000]
+                article["text"] = clean_text("\n".join(parser.paragraphs[:30]))[:6000]
             except (RuntimeError, ValueError) as exc:
                 print(f"Article text unavailable: {article['url']}: {exc}")
             if not article["text"]:
@@ -140,8 +155,13 @@ def load(day: str, cache_dir: Path) -> list[dict]:
     if not path.exists():
         raise FileNotFoundError(f"No news snapshot for {day}. Run collect while RSS still contains that day.")
     articles = json.loads(path.read_text())
-    valid = [a for a in articles if a.get("published_date") == day and a.get("url", "").startswith("http")
-             and a.get("text")]
+    valid = []
+    for article in articles:
+        if article.get("published_date") != day or not article.get("url", "").startswith("http"):
+            continue
+        cleaned = clean_text(article.get("text", ""))
+        if cleaned:
+            valid.append({**article, "text": cleaned})
     if len(valid) < 8:
         raise ValueError(f"Only {len(valid)} usable articles for {day}; need at least 8")
     return valid

@@ -84,7 +84,8 @@ def _can_place(p: Placement, answer: str, grid: list[str], placements: list[Plac
     return fresh > 0 and (not placements or crosses > 0)
 
 
-def construct(candidates: list[dict], *, seconds: float = 30, seed: int = 0) -> tuple[list[str], list[dict]]:
+def construct(candidates: list[dict], *, seconds: float = 30, seed: int = 0,
+              min_body: int = 0) -> tuple[list[str], list[dict]]:
     """Choose eight candidates and return a fully numbered grid and word list."""
     pool = [c for c in candidates if 3 <= len(c.get("answer", "")) <= SIZE and c["answer"].isalpha() and c["answer"].isupper()]
     if len(pool) < 8:
@@ -101,6 +102,7 @@ def construct(candidates: list[dict], *, seconds: float = 30, seed: int = 0) -> 
     selected.extend(c for c in pool if c["answer"] not in selected_answers)
     pool = selected[:min(45, len(selected))]
     quotas = {topic: min(2, sum(c["topic"] == topic for c in pool)) for topic in by_topic}
+    body_quota = min(min_body, sum(not c.get("in_headline", True) for c in pool))
     deadline = time.monotonic() + seconds
     visited = set()
 
@@ -148,6 +150,9 @@ def construct(candidates: list[dict], *, seconds: float = 30, seed: int = 0) -> 
         topic_counts = {topic: sum(pool[p.index]["topic"] == topic for p in placed) for topic in quotas}
         if sum(max(0, quotas[topic] - topic_counts[topic]) for topic in quotas) > 8 - len(placed):
             return None
+        body_count = sum(not pool[p.index].get("in_headline", True) for p in placed)
+        if body_quota - body_count > 8 - len(placed):
+            return None
         if len(placed) == 8:
             runs = _runs(grid)
             expected = {(p.direction, p.row + 1, p.col + 1, pool[p.index]["answer"]) for p in placed}
@@ -157,8 +162,9 @@ def construct(candidates: list[dict], *, seconds: float = 30, seed: int = 0) -> 
             return None
         visited.add(signature)
         choices = list(options(grid, placed, used))
-        choices.sort(key=lambda p: topic_counts.get(pool[p.index]["topic"], 0)
-                     >= quotas.get(pool[p.index]["topic"], 0))
+        choices.sort(key=lambda p: (
+            topic_counts.get(pool[p.index]["topic"], 0) >= quotas.get(pool[p.index]["topic"], 0),
+            body_count < body_quota and pool[p.index].get("in_headline", True)))
         for p in choices:
             answer = pool[p.index]["answer"]
             if not _can_place(p, answer, grid, placed, pool):

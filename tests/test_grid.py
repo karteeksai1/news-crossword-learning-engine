@@ -22,6 +22,11 @@ class GridTests(unittest.TestCase):
         self.assertEqual(len(words), 8)
         self.assertEqual(check(puzzle), [])
 
+    def test_constructor_can_require_body_only_answers(self):
+        candidates = [{**word, "in_headline": i >= 4} for i, word in enumerate(SAMPLE["words"])]
+        _, words = construct(candidates, seconds=10, min_body=3)
+        self.assertEqual(len(words), 8)
+
 
 if __name__ == "__main__":
     unittest.main()

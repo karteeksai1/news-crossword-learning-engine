@@ -4,6 +4,8 @@ from pathlib import Path
 
 from crossword_engine.pipeline import initial_state, update_state
 from crossword_engine.player import PERSONAS, _article_note, play
+from crossword_engine.news import clean_text
+from crossword_engine.creator import generate_candidates
 from crossword_engine.validate import check
 
 
@@ -52,7 +54,8 @@ class EngineTests(unittest.TestCase):
         state, changes = update_state(initial_state(), puzzle)
         self.assertEqual(state["clue_detail"], {"sports": 3, "entertainment": 3,
                                                 "current_affairs": 3})
-        self.assertEqual(len(changes), 3)
+        self.assertEqual(len(changes), 4)
+        self.assertEqual(state["body_answer_target"], 1)
 
     def test_player_falls_back_to_individual_clues(self):
         model = FailingCombinedModel()
@@ -74,6 +77,24 @@ class EngineTests(unittest.TestCase):
         note = _article_note(text, ["Cricket captain's deciding match"])
         self.assertIn("cricket captain", note)
         self.assertNotIn("subscription", note.lower())
+
+    def test_news_cleaner_removes_page_furniture(self):
+        cleaned = clean_text("Published - December 30, 2026 08:03 pm IST\n"
+                             "A captain won the deciding cricket match.\n"
+                             "Account subscription benefits alongside Premium Stories")
+        self.assertEqual(cleaned, "A captain won the deciding cricket match.")
+
+    def test_creator_can_choose_an_answer_absent_from_headline(self):
+        class CandidateModel:
+            def json(self, *args, **kwargs):
+                return {"candidates": [{"article_id": 0, "answer": "RONALDO",
+                                         "clue": "Striker who scored the late winner"}]}
+
+        articles = [{"title": "Late winner seals a cup match", "text": "Ronaldo scored the late winner.",
+                     "url": "https://example.com/news", "published_date": "2026-12-30", "topic": "sports"}]
+        candidates = generate_candidates(articles, initial_state(), CandidateModel())
+        self.assertEqual(len(candidates), 1)
+        self.assertFalse(candidates[0]["in_headline"])
 
 
 if __name__ == "__main__":
