@@ -95,7 +95,8 @@ The target gap across the last two training rounds {verdict} compared with the f
 """
 
 
-def run_all(root: Path, dates: list[str], *, model: str | None = None, fetch: bool = True) -> Path:
+def run_all(root: Path, dates: list[str], *, model: str | None = None, fetch: bool = True,
+            resume_dir: Path | None = None) -> Path:
     if len(dates) != 8 or len(set(dates)) != 8 or dates != sorted(dates):
         raise ValueError("Supply eight distinct chronological dates: five training, then three unseen")
     for day in dates:
@@ -108,42 +109,67 @@ def run_all(root: Path, dates: list[str], *, model: str | None = None, fetch: bo
     news = {day: load(day, cache) for day in dates}
     llm = Groq(model)
     state = initial_state()
-    run_dir = root / "data" / "runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
-    if run_dir.exists():
-        raise FileExistsError(run_dir)
-    run_dir.mkdir(parents=True)
+    run_dir = resume_dir or root / "data" / "runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    if resume_dir:
+        if not run_dir.is_dir():
+            raise FileNotFoundError(run_dir)
+        first_line = (run_dir / "improvement_log.md").read_text(encoding="utf-8").splitlines()[2]
+        if first_line != f"Model: {llm.model}":
+            raise ValueError("Resume model does not match the saved run")
+        config_file = run_dir / "run_config.json"
+        if config_file.exists() and json.loads(config_file.read_text(encoding="utf-8")) != {
+            "dates": dates, "model": llm.model
+        }:
+            raise ValueError("Resume dates or model do not match the saved run")
+    else:
+        if run_dir.exists():
+            raise FileExistsError(run_dir)
+        run_dir.mkdir(parents=True)
+        _write_json(run_dir / "run_config.json", {"dates": dates, "model": llm.model})
     training, final = [], []
     log_lines = ["# Automatic improvement log", "", f"Model: {llm.model}", ""]
     for index, day in enumerate(dates):
         phase = "training" if index < 5 else "final"
         puzzle_id = f"round-{index + 1}" if index < 5 else f"final-{index - 4}"
         print(f"{phase} {puzzle_id}: {day}", flush=True)
-        candidates = generate_candidates(news[day], state, llm)
-        _write_json(run_dir / "candidates" / f"{day}.json", candidates)
-        if len(candidates) < 8:
-            raise RuntimeError(f"Only {len(candidates)} grounded candidates for {day}")
-        grid = words = None
-        for body_target in range(state["body_answer_target"], -1, -1):
-            for body_cap, attempts in ((body_target + 1, 2), (None, 1)):
-                for seed in range(attempts):
-                    try:
-                        grid, words = construct(candidates, seconds=25, seed=seed + index * 100,
-                                                min_body=body_target, max_body=body_cap)
+        puzzle_file = run_dir / phase / f"{puzzle_id}.json"
+        if resume_dir and puzzle_file.exists():
+            puzzle = json.loads(puzzle_file.read_text(encoding="utf-8"))
+            if puzzle["news_date"] != day or puzzle["puzzle_id"] != puzzle_id:
+                raise ValueError(f"Saved puzzle does not match requested date: {puzzle_file}")
+            print(f"  reused saved {puzzle_id}", flush=True)
+        else:
+            candidate_file = run_dir / "candidates" / f"{day}.json"
+            if resume_dir and candidate_file.exists():
+                candidates = json.loads(candidate_file.read_text(encoding="utf-8"))
+            else:
+                candidates = generate_candidates(news[day], state, llm)
+                _write_json(candidate_file, candidates)
+            if len(candidates) < 8:
+                raise RuntimeError(f"Only {len(candidates)} grounded candidates for {day}")
+            grid = words = None
+            for body_target in range(state["body_answer_target"], -1, -1):
+                for body_cap, attempts in ((body_target + 1, 2), (None, 1)):
+                    for seed in range(attempts):
+                        try:
+                            grid, words = construct(candidates, seconds=25, seed=seed + index * 100,
+                                                    min_body=body_target, max_body=body_cap)
+                            break
+                        except ValueError:
+                            continue
+                    if grid is not None:
                         break
-                    except ValueError:
-                        continue
                 if grid is not None:
                     break
-            if grid is not None:
-                break
-        if grid is None:
-            raise RuntimeError(f"Could not build a valid grid for {day}; see saved candidates")
-        puzzle = {"puzzle_id": puzzle_id, "news_date": day, "grid": grid, "words": words, "plays": []}
-        puzzle["plays"] = play(puzzle, news[day], llm)
+            if grid is None:
+                raise RuntimeError(f"Could not build a valid grid for {day}; see saved candidates")
+            puzzle = {"puzzle_id": puzzle_id, "news_date": day, "grid": grid, "words": words, "plays": []}
+            puzzle["plays"] = play(puzzle, news[day], llm)
         errors = check(puzzle)
         if errors:
             raise RuntimeError(f"Internal validation failed for {day}: {errors}")
-        _write_json(run_dir / ("training" if index < 5 else "final") / f"{puzzle_id}.json", puzzle)
+        if not puzzle_file.exists():
+            _write_json(puzzle_file, puzzle)
         result = {"round": index + 1, "date": day,
                   "solved": {p["persona"]: p["words_solved"] for p in puzzle["plays"]},
                   "target_gap": score(puzzle["plays"]),

@@ -37,6 +37,12 @@ The second command runs all five learning rounds and all three final evaluations
 
 Groq usage is paced against the account's per-minute token limit. The run records its API request count in `results.json` and stops promptly if the daily request limit is exhausted. Start the submission run with a fresh daily allowance; the base workload is about 65–70 requests, with extra calls possible for retries.
 
+If the API stops a run, continue the saved folder with the same dates and model. Completed rounds and saved candidates are reused; the creator state is rebuilt from the saved round results. For example:
+
+```sh
+python -m crossword_engine run-all --dates 2026-12-26 2026-12-27 2026-12-28 2026-12-29 2026-12-30 2026-12-31 2027-01-01 2027-01-02 --no-fetch --model openai/gpt-oss-120b --resume data/runs/RUN_ID
+```
+
 The Hindu RSS feeds retain only a recent window and coverage varies by section. **Collect stories on each intended date** so all eight snapshots exist when you run the official command:
 
 ```sh

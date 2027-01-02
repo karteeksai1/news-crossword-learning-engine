@@ -18,6 +18,7 @@ def main():
     run_parser.add_argument("--dates", nargs=8, metavar="DATE", help="Eight chronological YYYY-MM-DD dates")
     run_parser.add_argument("--no-fetch", action="store_true", help="Use existing cached snapshots")
     run_parser.add_argument("--model", help="Groq model ID (default from GROQ_MODEL or openai/gpt-oss-20b)")
+    run_parser.add_argument("--resume", type=Path, help="Continue a saved run after an API interruption")
     validate_parser = sub.add_parser("validate", help="Check exported JSON files")
     validate_parser.add_argument("files", nargs="+")
     args = parser.parse_args()
@@ -25,7 +26,8 @@ def main():
     if args.command == "collect":
         print(collect(args.dates, root / "data" / "news"))
     elif args.command == "run-all":
-        folder = run_all(root, args.dates or default_dates(), model=args.model, fetch=not args.no_fetch)
+        folder = run_all(root, args.dates or default_dates(), model=args.model,
+                         fetch=not args.no_fetch, resume_dir=args.resume)
         print(f"Completed run: {folder}")
     else:
         failed = False
