@@ -164,7 +164,8 @@ def construct(candidates: list[dict], *, seconds: float = 30, seed: int = 0,
         choices = list(options(grid, placed, used))
         choices.sort(key=lambda p: (
             topic_counts.get(pool[p.index]["topic"], 0) >= quotas.get(pool[p.index]["topic"], 0),
-            body_count < body_quota and pool[p.index].get("in_headline", True)))
+            (pool[p.index].get("in_headline", True) if body_count < body_quota
+             else not pool[p.index].get("in_headline", True))))
         for p in choices:
             answer = pool[p.index]["answer"]
             if not _can_place(p, answer, grid, placed, pool):
