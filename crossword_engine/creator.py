@@ -6,6 +6,9 @@ import json
 import re
 
 TOPICS = ("sports", "entertainment", "current_affairs")
+HEADLINE_STOPWORDS = {"the", "and", "for", "with", "from", "after", "before", "today",
+                      "latest", "news", "says", "will", "this", "that", "over", "into",
+                      "under", "wins", "amid", "more", "have", "been", "about"}
 CANDIDATE_SCHEMA = {
     "type": "object", "properties": {"candidates": {"type": "array", "items": {
         "type": "object", "properties": {"article_id": {"type": "integer"},
@@ -52,5 +55,32 @@ def generate_candidates(articles: list[dict], state: dict, llm) -> list[dict]:
                                    "in_headline": in_headline,
                                    "source": {"title": article["title"], "url": article["url"],
                                               "published_date": article["published_date"]}})
+        # Keep a small supply of source-grounded headline clues when the model
+        # favors body-only terms too heavily. These require no extra API calls.
+        headline_count = sum(c["topic"] == topic and c["in_headline"] for c in candidates)
+        used = {c["answer"] for c in candidates}
+        for article in topic_articles:
+            if headline_count >= 8:
+                break
+            title = article["title"]
+            choices = []
+            for match in re.finditer(r"(?<![A-Za-z])[A-Za-z]{3,9}(?![A-Za-z])", title):
+                token = match.group()
+                answer = token.upper()
+                if token.lower() in HEADLINE_STOPWORDS or answer in used:
+                    continue
+                clue = title[:match.start()] + "___" + title[match.end():]
+                if answer.lower() in re.sub(r"[^a-z]", "", clue.lower()):
+                    continue
+                choices.append((not token[0].isupper(), match.start(), answer, clue))
+            if not choices:
+                continue
+            _, _, answer, clue = min(choices)
+            candidates.append({"answer": answer, "clue": clue, "topic": topic,
+                               "in_headline": True,
+                               "source": {"title": title, "url": article["url"],
+                                          "published_date": article["published_date"]}})
+            used.add(answer)
+            headline_count += 1
     # Preserve the first clue for each answer. The grid cannot use an answer twice.
     return list({c["answer"]: c for c in reversed(candidates)}.values())

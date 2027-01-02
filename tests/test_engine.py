@@ -62,7 +62,7 @@ class EngineTests(unittest.TestCase):
         puzzle = dict(SAMPLE)
         puzzle["plays"] = play(puzzle, [], model)
         self.assertEqual(check(puzzle), [])
-        self.assertEqual(len(model.prompts), 3 * 9)
+        self.assertEqual(len(model.prompts), 3)
 
     def test_player_tries_nonempty_guesses_before_blanks(self):
         puzzle = dict(SAMPLE)
@@ -93,8 +93,8 @@ class EngineTests(unittest.TestCase):
         articles = [{"title": "Late winner seals a cup match", "text": "Ronaldo scored the late winner.",
                      "url": "https://example.com/news", "published_date": "2026-12-30", "topic": "sports"}]
         candidates = generate_candidates(articles, initial_state(), CandidateModel())
-        self.assertEqual(len(candidates), 1)
-        self.assertFalse(candidates[0]["in_headline"])
+        self.assertTrue(any(c["answer"] == "RONALDO" and not c["in_headline"] for c in candidates))
+        self.assertTrue(any(c["in_headline"] for c in candidates))
 
 
 if __name__ == "__main__":

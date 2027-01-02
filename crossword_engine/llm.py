@@ -76,7 +76,7 @@ class Groq:
                     message = ""
                 if exc.code == 429 and "requests per day" in str(message).lower():
                     raise RuntimeError("Groq daily request limit reached; resume live testing after the daily reset") from None
-                if exc.code == 400 and "Failed to validate JSON" in str(message) and attempt < 3:
+                if exc.code == 400 and "Failed to validate JSON" in str(message) and attempt < 1:
                     time.sleep(2 + attempt)
                     continue
                 if exc.code not in (429, 500, 502, 503) or attempt == 7:
@@ -90,7 +90,7 @@ class Groq:
                     seconds = 20.0
                 time.sleep(max(5.0, min(65.0, seconds)))
             except (json.JSONDecodeError, KeyError, TypeError) as exc:
-                if attempt == 7:
+                if attempt >= 1:
                     raise RuntimeError(f"Groq returned invalid JSON: {type(exc).__name__}") from None
                 time.sleep(1)
         raise RuntimeError("Groq request failed")

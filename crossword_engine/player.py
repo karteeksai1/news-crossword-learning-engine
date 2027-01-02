@@ -15,8 +15,18 @@ ATTEMPT_SCHEMA = {
         "type": "object", "properties": {"word": {"type": "string"}, "guess": {"type": "string"}},
         "required": ["word", "guess"], "additionalProperties": False}}},
     "required": ["attempts"], "additionalProperties": False}
-GUESS_SCHEMA = {"type": "object", "properties": {"guess": {"type": "string"}},
-                "required": ["guess"], "additionalProperties": False}
+def _local_guess(word: dict) -> str:
+    """Fallback guess from permitted headline/article note, never the answer key."""
+    length = word["length"]
+    clue_terms = {token.lower() for token in re.findall(r"[A-Za-z]+", word["clue"])}
+    sources = [word["headline"], word.get("article_note", "")]
+    options = []
+    for source_rank, source in enumerate(sources):
+        for position, token in enumerate(re.findall(r"[A-Za-z]+", source)):
+            if len(token) != length or token.lower() in clue_terms:
+                continue
+            options.append((source_rank, position, token.upper()))
+    return min(options)[2] if options else ""
 
 
 def _article_note(text: str, clues: list[str]) -> str:
@@ -70,17 +80,9 @@ def play(puzzle: dict, articles: list[dict], llm) -> list[dict]:
         except RuntimeError as exc:
             if "JSON" not in str(exc):
                 raise
-            # A few long multi-clue generations fail Groq's JSON validator.
-            # Each fallback request still receives only permitted player data.
+            # Avoid spending eight more Groq requests on one rejected response.
             ordered = sorted(visible, key=lambda word: (word["topic"] != favorite, word["id"]))
-            attempts = []
-            for word in ordered:
-                reply = llm.json(
-                    f"You are {persona}. Guess this crossword answer from the clue and your reading. "
-                    "Return an uppercase word or an empty string if unsure.",
-                    json.dumps(word, ensure_ascii=False), max_tokens=350, schema=GUESS_SCHEMA)
-                attempts.append({"word": word["id"], "guess": reply.get("guess", "")})
-            result = {"attempts": attempts}
+            result = {"attempts": [{"word": word["id"], "guess": _local_guess(word)} for word in ordered]}
         answers = {w["id"]: w["answer"] for w in puzzle["words"]}
         lengths = {w["id"]: len(w["answer"]) for w in puzzle["words"]}
         topics = {w["id"]: w["topic"] for w in puzzle["words"]}

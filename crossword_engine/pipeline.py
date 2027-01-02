@@ -124,13 +124,16 @@ def run_all(root: Path, dates: list[str], *, model: str | None = None, fetch: bo
             raise RuntimeError(f"Only {len(candidates)} grounded candidates for {day}")
         grid = words = None
         for body_target in range(state["body_answer_target"], -1, -1):
-            for seed in range(2 if body_target == state["body_answer_target"] else 1):
-                try:
-                    grid, words = construct(candidates, seconds=25, seed=seed + index * 100,
-                                            min_body=body_target)
+            for body_cap, attempts in ((body_target + 1, 2), (None, 1)):
+                for seed in range(attempts):
+                    try:
+                        grid, words = construct(candidates, seconds=25, seed=seed + index * 100,
+                                                min_body=body_target, max_body=body_cap)
+                        break
+                    except ValueError:
+                        continue
+                if grid is not None:
                     break
-                except ValueError:
-                    continue
             if grid is not None:
                 break
         if grid is None:
